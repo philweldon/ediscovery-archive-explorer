@@ -11,7 +11,8 @@ public record EngineInfo(string DataSource, string Version, string Edition, int 
 public sealed class SqlEngine
 {
     /// Not shown to users. Changing it would hide databases restored by earlier versions.
-    public const string InstanceName = "ArmExplorer";
+    /// The Store version has its own instance, so the two versions cannot disturb each other.
+    public static string InstanceName => StoreApp.Packaged ? "eDiscoveryArchive" : "ArmExplorer";
     readonly string dataSource; public EngineInfo Info { get; private set; } public string ServiceAccount { get; private set; }
     SqlEngine(string ds) => dataSource = ds;
 

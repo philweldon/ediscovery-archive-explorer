@@ -2,7 +2,7 @@
 
 ## Install
 
-1. Run `eDiscoveryArchiveExplorer-Setup-2.0.0.exe`. It installs for the current user and needs no administrator rights or internet access.
+1. Run `eDiscoveryArchiveExplorer-Setup-2.1.1.exe`. It installs for the current user and needs no administrator rights or internet access.
 2. Restoring backups needs Microsoft SQL Server LocalDB. If Home shows "Database engine needed", get `SqlLocalDB.msi` from Microsoft's SQL Server 2025 Express download (Cumulative Update 3 or later), copy it to the PC, and choose Settings > Install LocalDB from file. This step asks for administrator permission. If the MSI sits beside the setup program, it is picked up automatically.
 3. Choose Settings > Run full self-test. It makes a four-part SQL Server backup of invented data, restores it, and checks the results.
 
@@ -147,4 +147,6 @@ Open Import History, choose the archive, then **Field mapping**. Pick the table 
 
 ## Files on your computer
 
-Working data is in `%LOCALAPPDATA%\eDiscoveryArchiveExplorer` (or `ArmExplorer` or `RelativityArmExplorer` if you used an earlier name of this app). Settings shows its size, lets you move it, and deletes logs and temporary files. Import History deletes individual archives. Original backups are never changed.
+The Microsoft Store version keeps its working data in its own package folder. **Uninstalling it deletes that data, including databases restored to the standard folder.** It does not share archives with the version installed with the setup file.
+
+For the setup version, working data is in `%LOCALAPPDATA%\eDiscoveryArchiveExplorer` (or `ArmExplorer` or `RelativityArmExplorer` if you used an earlier name of this app). Settings shows its size, lets you move it, and deletes logs and temporary files. Import History deletes individual archives. Original backups are never changed.

@@ -22,6 +22,24 @@ public interface ISourceDb : IDisposable
     IEnumerable<object[]> Query(string sql, CancellationToken ct = default);
 }
 
+/// <summary>
+/// SQL Server lets any database user read parts of its system databases as "guest"; msdb, for example, holds the restore history. Database
+/// permissions alone cannot stop that, so queries that name another database are refused before they are sent.
+/// </summary>
+public static partial class QueryGuard
+{
+    [System.Text.RegularExpressions.GeneratedRegex("""(?<![\w$#@.\]"])(?:\[(?:master|msdb|model|tempdb)\]|"(?:master|msdb|model|tempdb)"|(?:master|msdb|model|tempdb)(?![\w$#@]))\s*\.\s*(?:\[[^\]]*\]|"[^"]*"|[\w$#@]+)?\s*\.""", System.Text.RegularExpressions.RegexOptions.IgnoreCase)] private static partial System.Text.RegularExpressions.Regex Other();
+    [System.Text.RegularExpressions.GeneratedRegex("""(?<![\w$#@.\]"\[])USE(?:\s+(?!HINT\b|PLAN\b)|(?=[\["]))(?:[A-Za-z_]|\[|")""", System.Text.RegularExpressions.RegexOptions.IgnoreCase)] private static partial System.Text.RegularExpressions.Regex Use();
+    [System.Text.RegularExpressions.GeneratedRegex("""(?<![\w$#@.\]"\[])USE\s*[\["]?(?:master|msdb|model|tempdb)(?![\w$#@])""", System.Text.RegularExpressions.RegexOptions.IgnoreCase)] private static partial System.Text.RegularExpressions.Regex UseSystem();
+    [System.Text.RegularExpressions.GeneratedRegex("""/\*.*?\*/|--[^\r\n]*""", System.Text.RegularExpressions.RegexOptions.Singleline)] private static partial System.Text.RegularExpressions.Regex Comments();
+    [System.Text.RegularExpressions.GeneratedRegex("""'(?:[^']|'')*'""", System.Text.RegularExpressions.RegexOptions.Singleline)] private static partial System.Text.RegularExpressions.Regex Strings();
+    /// Checked with and without comments, because a comment can hide a name or only look like one. Text in quotes is checked too, since EXEC can run it.
+    public static void Check(string sql)
+    {
+        var plain = Comments().Replace(sql, " "); if (Other().IsMatch(sql) || Other().IsMatch(plain) || UseSystem().IsMatch(plain) || Use().IsMatch(Strings().Replace(plain, "''")) || Use().IsMatch(Comments().Replace(Strings().Replace(sql, "''"), " ")))
+            throw new InvalidOperationException("Only the open archive database can be queried here. Remove the reference to another database (master, msdb, model, tempdb, or a USE statement).");
+    }
+}
 public sealed class SqlServerSource(string connectionString, string description) : ISourceDb
 {
     public string Description => description;
@@ -38,7 +56,7 @@ public sealed class SqlServerSource(string connectionString, string description)
     }
     public IEnumerable<object[]> Query(string sql, CancellationToken ct = default)
     {
-        using var c = Open(); using var k = c.CreateCommand(); k.CommandText = sql; k.CommandTimeout = 0;
+        QueryGuard.Check(sql); using var c = Open(); using var k = c.CreateCommand(); k.CommandText = sql; k.CommandTimeout = 0;
         using var reg = ct.Register(() => { try { k.Cancel(); } catch { } });
         using var r = Exec(k, ct); bool all = false;
         try { while (Next(r, ct)) { var o = new object[r.FieldCount]; r.GetValues(o); for (int i = 0; i < o.Length; i++) if (o[i] is DBNull) o[i] = null; yield return o; } all = true; }

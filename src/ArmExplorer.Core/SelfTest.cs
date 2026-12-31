@@ -21,7 +21,7 @@ public static class SelfTest
                 var d = w.Detail(Synthetic.Doc0 + 8); Check("Two production records kept for one document", d.Count(x => x.Section == "Production records") == 2); Check("Three custodians kept for one document", d.Count(x => x.Section == Priority.AllCustodian) == 3);
                 using var r = w.Search(new Group { Conditions = [new() { Field = Priority.ProdSet, Op = Op.Equals, Value = "PROD002" }] }, null, false, Priority.All.ToList()); Check("Production set count matches", r.Count == (docs + 7) / 8);
             }
-            var src = eng.OpenSource(rec.SqlDatabase); foreach (var q in new[] { "DELETE FROM EDDSDBO.Document", "CREATE TABLE x(a int)", "REVERT; DROP TABLE EDDSDBO.Document", "ALTER DATABASE CURRENT SET READ_WRITE", "SELECT * FROM msdb.dbo.backupset" }) { bool denied = false; try { src.Query(q, ct).ToList(); } catch (System.Data.SqlClient.SqlException) { denied = true; } Check("Refused by SQL Server: " + q, denied); }
+            var src = eng.OpenSource(rec.SqlDatabase); foreach (var q in new[] { "DELETE FROM EDDSDBO.Document", "CREATE TABLE x(a int)", "REVERT; DROP TABLE EDDSDBO.Document", "ALTER DATABASE CURRENT SET READ_WRITE", "SELECT * FROM msdb.dbo.backupset", "SELECT * FROM msdb..backupset", "USE msdb SELECT * FROM dbo.backupset" }) { bool denied = false; try { src.Query(q, ct).ToList(); } catch (Exception e) when (e is System.Data.SqlClient.SqlException or InvalidOperationException) { denied = true; } Check("Refused: " + q, denied); }
         }
         catch (Exception e) { Check(e.Message, false); }
         finally { if (eng != null && rec != null) try { await cat.Delete(rec, () => Task.FromResult(eng)); } catch (Exception e) { log("Clean-up: " + e.Message); } }

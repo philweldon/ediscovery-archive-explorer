@@ -77,7 +77,7 @@ public sealed class SqlPage : ArchivePage
             {
                 var x = new SqlSession(file, s.TempFolder, s.MemoryMb); try
                 {
-                    if (!server) return (x, x.Run(sql, ct)); using var c = src.Open(); using var k = c.CreateCommand(); k.CommandText = sql; k.CommandTimeout = 0; using var reg = ct.Register(() => { try { k.Cancel(); } catch { } }); using var r = k.ExecuteReader(); if (r.FieldCount == 0) throw new InvalidOperationException("The statement returned no result set. This connection is read-only."); return (x, x.Load(r, ct, n => ((IProgress<long>)progress).Report(n)));
+                    if (!server) return (x, x.Run(sql, ct)); QueryGuard.Check(sql); using var c = src.Open(); using var k = c.CreateCommand(); k.CommandText = sql; k.CommandTimeout = 0; using var reg = ct.Register(() => { try { k.Cancel(); } catch { } }); using var r = k.ExecuteReader(); if (r.FieldCount == 0) throw new InvalidOperationException("The statement returned no result set. This connection is read-only."); return (x, x.Load(r, ct, n => ((IProgress<long>)progress).Report(n)));
                 } catch { x.Dispose(); throw; }
             }); g.Show(res); old?.Dispose(); info.Text = $"{res.Count:N0} rows in {t.Elapsed.TotalSeconds:0.00} s";
         }

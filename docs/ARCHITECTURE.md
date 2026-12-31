@@ -57,7 +57,7 @@ A search stores only the matching row positions in a temporary file, so any page
 
 - No code opens a network connection. DuckDB extension download and loading are switched off. SQL Server addresses are restricted to instances on this computer.
 - Source files are opened for reading only. With hashing on, SHA-256 is computed before and after import and compared.
-- T-SQL runs as a user without a login, with only `db_datareader` and `VIEW DEFINITION`, under `EXECUTE AS ... WITH NO REVERT`, against a database set to `READ_ONLY`. Triggers in the restored copy are disabled and `TRUSTWORTHY` is off.
+- T-SQL runs as a user without a login, with only `db_datareader` and `VIEW DEFINITION`, under `EXECUTE AS ... WITH NO REVERT`, against a database set to `READ_ONLY`. Triggers in the restored copy are disabled and `TRUSTWORTHY` is off. SQL Server still lets such a user read parts of its system databases as guest, so queries that name another database are refused before they are sent. This is a safeguard against mistakes, not a security boundary: anyone using the app can reach the same engine with other tools.
 - SQL on the analysis database runs in a separate DuckDB instance with the archive attached read-only, file access off and configuration locked.
 - The diagnostic log is local and can include database error text. It can be viewed and deleted in Settings.
 

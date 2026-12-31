@@ -5,9 +5,10 @@
     .\build.ps1                                   build, test, create dist\app
     .\build.ps1 -Installer                        also create the installer
     .\build.ps1 -Installer -LocalDbMsi C:\x\SqlLocalDB.msi   bundle SQL Server LocalDB for fully offline setup
+    .\build.ps1 -Msix                             also create the Microsoft Store package (needs makeappx from the Windows SDK)
     .\build.ps1 -SelfTest                         also restore a real four-part .bak on this PC (needs LocalDB)
 #>
-param([switch]$Installer, [string]$LocalDbMsi, [switch]$SelfTest, [string]$MakeNsis = "makensis")
+param([switch]$Installer, [string]$LocalDbMsi, [switch]$SelfTest, [switch]$Msix, [string]$MakeAppx = "makeappx", [string]$MakeNsis = "makensis")
 $ErrorActionPreference = "Stop"; Set-Location $PSScriptRoot
 function Run { & $args[0] $args[1..($args.Length-1)]; if ($LASTEXITCODE) { throw "$($args[0]) failed ($LASTEXITCODE)" } }
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
@@ -38,4 +39,5 @@ if ($LocalDbMsi) {
 }
 if ($SelfTest) { Run "$app\runtime\dotnet.exe" "$app\eDiscoveryArchiveExplorerCli.dll" selftest }
 if ($Installer) { Run $MakeNsis "/DAPPDIR=..\dist\app" "/DOUTDIR=..\dist" installer\installer.nsi }
+if ($Msix) { Copy-Item $app dist\msix -Recurse; Remove-Item dist\msix\eDiscoveryArchiveExplorerCli.*, dist\msix\redist -Recurse -ErrorAction SilentlyContinue; Copy-Item packaging\* dist\msix -Recurse; Run $MakeAppx pack /d dist\msix /p dist\eDiscoveryArchiveExplorer-2.1.1.msix /o }
 Get-ChildItem dist -File | Get-FileHash -Algorithm SHA256 | Format-List Path, Hash

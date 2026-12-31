@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version>2.0.0</Version><Product>eDiscovery Archive Explorer</Product><Company>eDiscovery Archive Explorer contributors</Company><Copyright>Copyright (c) 2026 eDiscovery Archive Explorer contributors. MIT License.</Copyright>
+    <Version>2.1.1</Version><Product>eDiscovery Archive Explorer</Product><Company>eDiscovery Archive Explorer contributors</Company><Copyright>Copyright (c) 2026 eDiscovery Archive Explorer contributors. MIT License.</Copyright>
     <LangVersion>latest</LangVersion><Nullable>disable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

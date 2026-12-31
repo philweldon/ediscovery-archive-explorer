@@ -4,7 +4,7 @@ Unicode true
 !include x64.nsh
 !include WinVer.nsh
 Name "eDiscovery Archive Explorer"
-OutFile "${OUTDIR}/eDiscoveryArchiveExplorer-Setup-2.0.0.exe"
+OutFile "${OUTDIR}/eDiscoveryArchiveExplorer-Setup-2.1.1.exe"
 InstallDir "$LOCALAPPDATA\Programs\eDiscovery Archive Explorer"
 InstallDirRegKey HKCU "Software\eDiscoveryArchiveExplorer" "InstallDir"
 RequestExecutionLevel user        ; per-user: no administrator rights needed
@@ -19,10 +19,10 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "2.0.0.0"
+VIProductVersion "2.1.1.0"
 VIAddVersionKey "ProductName" "eDiscovery Archive Explorer"
 VIAddVersionKey "FileDescription" "eDiscovery Archive Explorer setup"
-VIAddVersionKey "FileVersion" "2.0.0"
+VIAddVersionKey "FileVersion" "2.1.1"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 eDiscovery Archive Explorer contributors. MIT License."
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -60,7 +60,7 @@ Section "Application"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\eDiscoveryArchiveExplorer" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UN}" "DisplayName" "eDiscovery Archive Explorer"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "2.0.0"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "2.1.1"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\eDiscoveryArchiveExplorer.exe"
   WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UN}" "NoModify" 1

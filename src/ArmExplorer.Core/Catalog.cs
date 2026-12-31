@@ -23,7 +23,7 @@ public sealed class Catalog
     public string Root { get; } public Settings Settings { get; private set; }
     public Catalog(string root = null)
     {
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); var now = Path.Combine(local, "eDiscoveryArchiveExplorer"); Root = root ?? (Directory.Exists(now) ? now : new[] { "ArmExplorer", "RelativityArmExplorer" }.Select(n => Path.Combine(local, n)).FirstOrDefault(d => File.Exists(Path.Combine(d, "settings.json")) || Directory.Exists(Path.Combine(d, "archives"))) ?? now); Directory.CreateDirectory(Root);
+        Root = root ?? StoreApp.DataRoot(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), StoreApp.Family); Directory.CreateDirectory(Root);
         try { Settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(SettingsFile)); } catch { Settings = new(); }
         Settings.DataFolder ??= Path.Combine(Root, "archives"); Settings.RestoreFolder ??= Path.Combine(Root, "restored"); Settings.TempFolder ??= Path.Combine(Root, "temp"); if (Settings.MemoryMb <= 0) Settings.MemoryMb = (int)Math.Clamp(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (1 << 20) / 2, 1024, 8192);
         try { foreach (var f in Directory.Exists(Settings.TempFolder) ? Directory.GetFiles(Settings.TempFolder, "*.duckdb*") : []) if (Path.GetFileName(f).StartsWith("work_") || Path.GetFileName(f).StartsWith("sql_")) try { File.Delete(f); } catch { } } catch { }
