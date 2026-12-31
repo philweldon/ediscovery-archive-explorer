@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF>
+    <AssemblyName>eDiscoveryArchiveExplorer</AssemblyName><RootNamespace>ArmExplorer.App</RootNamespace>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier><SelfContained>false</SelfContained>
+    <!-- The installer places a private .NET runtime in .\runtime; the target computer needs no .NET installation. -->
+    <AppHostDotNetSearch>AppRelative;EnvironmentVariable;Global</AppHostDotNetSearch><AppHostRelativeDotNet>runtime</AppHostRelativeDotNet>
+    <ApplicationManifest>app.manifest</ApplicationManifest><ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../ArmExplorer.Core/ArmExplorer.Core.csproj" /><Resource Include="app.ico" /><Reference Include="System.Data.SqlClient"><HintPath>../../lib/win-x64/System.Data.SqlClient.dll</HintPath></Reference></ItemGroup>
+</Project>

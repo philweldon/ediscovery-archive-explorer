@@ -1,0 +1,4 @@
+* text=auto
+*.dll binary
+*.duckdb binary
+*.ico binary

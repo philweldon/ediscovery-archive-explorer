@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Data.SqlClient"><HintPath>../../lib/win-x64/System.Data.SqlClient.dll</HintPath></Reference>
+    <None Include="../../lib/win-x64/duckdb.dll;../../lib/win-x64/sni.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../lib/linux-x64/libduckdb.so" Condition="'$(OS)'!='Windows_NT' and Exists('../../lib/linux-x64/libduckdb.so') and '$(RuntimeIdentifier)'==''" Link="libduckdb.so" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

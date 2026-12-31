@@ -1,0 +1,58 @@
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+using ArmExplorer.Core;
+namespace ArmExplorer.App;
+
+/// <summary>Base for pages that show nothing useful until an archive is open.</summary>
+public abstract class ArchivePage : Page
+{
+    readonly Border empty = DocumentsPage.NoArchive(); readonly Grid root = new(); UIElement body; ArchiveRecord shown; protected virtual bool Ready => W != null; protected void LoadAgain() => shown = null; protected abstract Task Load(); protected void Body(UIElement b) { body = b; root.Children.Add(b); root.Children.Add(empty); Content = root; Sync(); }
+    void Sync() { body.Visibility = Ready ? Visibility.Visible : Visibility.Collapsed; empty.Visibility = Ready ? Visibility.Collapsed : Visibility.Visible; }
+    public override async void Opened() { Sync(); if (Ready && Rec != shown) { shown = Rec; try { await Load(); } catch (Exception x) { shown = null; App.Report(x); } } } public override void ArchiveChanged() { shown = null; Sync(); }
+}
+public sealed class ProductionsPage : ArchivePage
+{
+    public override string Title => "Productions"; readonly VirtualGrid g = new(); readonly TextBlock note = Ui.Note(""); Workspace.TableResult r;
+    public ProductionsPage() { Body(Ui.Docked(Ui.Docked(Ui.Row(Ui.Btn("Show documents", Open), Ui.Btn("Export", () => r == null ? Task.CompletedTask : Ui.Export(W.Connect, r.ExportSql, "productions"))).Dock(Dock.Right), note).M(0, 0, 0, 10).Dock(Dock.Top), g)); g.RowOpened += _ => Open(); }
+    protected override async Task Load() { var w = W; bool has = w.Has(Priority.Bates) && w.Field(Priority.Bates).Kind == "Production"; note.Text = has ? "One row per production set. Double-click a set to see its documents." : "Production records were not located in this archive. Use Import History > Field mapping to point to them."; r = await Task.Run(() => w.Materialize(w.ProductionsSql)); g.Show(r); }
+    async void Open() { if (g.SelectedItem is RowView { V: { } v }) { var s = (string)v[0]; await App.Shell.Go<DocumentsPage>().Filter(new Condition { Field = Priority.ProdSet, Op = s == "(no production set)" ? Op.Empty : Op.Equals, Value = s }); } }
+}
+public sealed class CustodiansPage : ArchivePage
+{
+    public override string Title => "Custodians"; readonly VirtualGrid a = new(), b = new(); readonly TabControl tabs = new(); Workspace.TableResult ra, rb;
+    protected override bool Ready => Rec != null; readonly FinderView finder = new(); readonly InvariantView inv; readonly DockPanel normal; public override void ArchiveChanged() { inv.Close(); base.ArchiveChanged(); }
+    async void ShowFinder() { inv.Visibility = Visibility.Collapsed; finder.Visibility = Visibility.Visible; try { await finder.Run(Rec); } catch (Exception x) { App.Report(x); } }
+    public CustodiansPage() { inv = new(ShowFinder); TabItem T(string f, VirtualGrid g) { g.RowOpened += v => Open(f, v); return new() { Header = f, Content = g }; } tabs.Items.Add(T(Priority.Custodian, a)); tabs.Items.Add(T(Priority.AllCustodian, b)); normal = Ui.Docked(Ui.Docked(Ui.Row(Ui.Btn("Show documents", () => { var g = tabs.SelectedIndex == 0 ? a : b; if (g.SelectedItem is RowView { V: { } v }) Open(tabs.SelectedIndex == 0 ? Priority.Custodian : Priority.AllCustodian, v); }), Ui.Btn("Export", () => (tabs.SelectedIndex == 0 ? ra : rb) is { } r ? Ui.Export(W.Connect, r.ExportSql, "custodians") : Task.CompletedTask)).Dock(Dock.Right), Ui.Note("Document counts by custodian. Under All Custodian, a document counts once for each person linked to it.")).M(0, 0, 0, 8).Dock(Dock.Top), tabs); var g = new Grid(); g.Children.Add(normal); g.Children.Add(finder); g.Children.Add(inv); Body(g); }
+    protected override async Task Load() { bool d = Rec.DatabaseOnly; normal.Visibility = d ? Visibility.Collapsed : Visibility.Visible; finder.Visibility = Visibility.Collapsed; inv.Visibility = d ? Visibility.Visible : Visibility.Collapsed; if (d) { if (!await inv.Run(Rec)) ShowFinder(); else if (!inv.Opened) LoadAgain(); return; } var w = W; async Task<Workspace.TableResult> L(string f, VirtualGrid g) { if (!w.Has(f)) { g.Show(new Rows(["Note"], [[f + " was not located in this archive. See Import History > Field mapping."]])); g.Columns[0].Width = 600; return null; } var r = await Task.Run(() => w.Materialize(w.CountsSql(f))); g.Show(r); g.Columns[0].Width = 340; return r; } ra = await L(Priority.Custodian, a); rb = await L(Priority.AllCustodian, b); }
+    static async void Open(string f, object[] v) { var s = Fmt.Text(v[0]); await App.Shell.Go<DocumentsPage>().Filter(new Condition { Field = f, Op = s == "(empty)" ? Op.Empty : Op.Equals, Value = s }); }
+}
+public sealed class ValidationPage : ArchivePage
+{
+    public override string Title => "Validation"; public override Task Refresh() => W == null ? Task.CompletedTask : Load(); readonly VirtualGrid checks = new(), detail = new(), rec = new(); readonly TextBlock dt = Ui.Text("Select a check to see its rows", 0, true), file = Ui.Text("No list chosen", 0, false, "Fg2"), sum = Ui.Text("", 0, true); List<Workspace.Check> list = []; Workspace.TableResult dr; Workspace.ReconcileSummary rs; string path, recField; List<string> pasted;
+    readonly ComboBox field = new() { MinWidth = 210 }, col = new() { MinWidth = 160 }; readonly CheckBox head = new() { Content = "First row is a heading", IsChecked = true }, range = new() { Content = "Also match numbers inside a document's Begin to End Bates range", IsChecked = true }; static readonly string[] CheckCols = ["Check", "Result", "Status", "What it means"];
+    public ValidationPage()
+    {
+        var left = Ui.Docked(Ui.Row(Ui.Btn("Run checks again", Load), Ui.Btn("Export summary", () => Ui.Export(() => new DuckDb().Connect(), Values(), "validation-summary")), Ui.Btn("Empty values by field", async () => await Show("Empty and missing values by field", W.EmptyValuesSql))).M(0, 0, 0, 8).Dock(Dock.Top), checks); var right = Ui.Docked(Ui.Docked(Ui.Btn("Export", () => dr == null ? Task.CompletedTask : Ui.Export(W.Connect, dr.ExportSql, "validation-detail")).Dock(Dock.Right), dt).M(0, 0, 0, 8).Dock(Dock.Top), detail);
+        checks.RowFocused += async v => { if (list.FirstOrDefault(c => c.Name == (string)v[0]) is { DetailSql: { } s } c) await Show(c.Name, s); else { dt.Text = (string)v[0] + ": " + v[1]; detail.Show(new Rows(["Note"], [["This check has no row-level detail."]])); } };
+        field.SelectionChanged += (_, _) => range.Visibility = (string)field.SelectedItem == Priority.Bates ? Visibility.Visible : Visibility.Collapsed;
+        var top = Ui.Panel(Ui.Col(10, Ui.Row(Ui.Btn("Choose CSV or TXT", Choose), Ui.Btn("Paste values", Paste), file, Ui.Text("Column").M(8), col, head), Ui.Row(Ui.Text("Compare with"), field, range, Ui.Btn("Compare", Compare, "Primary"))), 12); var rb = Ui.Docked(top.Dock(Dock.Top), Ui.Docked(Ui.Row(Ui.Btn("Show matched documents", ShowDocs), Ui.Btn("Archive documents not in the list", NotIn), Ui.Btn("Export", () => rs == null ? Task.CompletedTask : Ui.Export(W.Connect, rs.Result.ExportSql, "list-comparison"))).Dock(Dock.Right), sum).M(0, 10, 0, 8).Dock(Dock.Top), rec);
+        var t = new TabControl(); t.Items.Add(new TabItem { Header = "Checks", Content = Ui.Cols((Ui.St(1.2), left), (Ui.Auto, Ui.SplitV()), (Ui.St(1), right)) }); t.Items.Add(new TabItem { Header = "Compare a list", Content = rb }); Body(t);
+    }
+    string Values() => list.Count == 0 ? "SELECT 1 WHERE false" : "SELECT * FROM (VALUES " + string.Join(", ", list.Select(c => $"({Q.Str(c.Name)}, {Q.Str(c.Result)}, {Q.Str(c.Level)}, {Q.Str(c.Explain)})")) + ") t(\"Check\", \"Result\", \"Status\", \"What it means\")";
+    protected override async Task Load()
+    {
+        var w = W; field.ItemsSource = new[] { Priority.Control, Priority.Artifact, Priority.Bates }.Where(w.Has).ToList(); field.SelectedIndex = 0; rs = null; sum.Text = ""; rec.Show(new Rows(["Line", "Supplied Value", "Status"], [])); list = []; checks.Show(new Rows(CheckCols, [["Running", "", "", ""]]));
+        await App.Shell.Job("Running validation checks", (p, ct) => Task.Run(() => { int n = 0; foreach (var c in w.Validate(ct)) { list.Add(c); p.Report(new("Validation", Math.Min(.99, ++n / 22.0), c.Name)); } }, ct)); if (w == W) { checks.Show(new Rows(CheckCols, list.Select(c => new object[] { c.Name, c.Result, c.Level, c.Explain }).ToList())); checks.Columns[0].Width = 270; checks.Columns[2].Width = 70; checks.Columns[3].Width = 380; }
+    }
+    async Task Show(string name, string sql) { var w = W; dt.Text = name; var r = await Task.Run(() => w.Materialize(sql)); if (w != W || dt.Text != name) { w.DropTable(r.Table); return; } if (dr != null) w.DropTable(dr.Table); dr = r; detail.Show(r); dt.Text = $"{name}: {r.Count:N0} rows"; }
+    void Choose() { var o = new OpenFileDialog { Filter = "CSV or text|*.csv;*.txt;*.tsv|All files|*.*" }; if (o.ShowDialog(App.Shell) != true) return; path = o.FileName; pasted = null; file.Text = Path.GetFileName(path); var h = ListFile.Header(path); col.ItemsSource = h.Select((x, i) => $"{i + 1}: {(x.Length > 40 ? x[..40] : x)}").ToList(); col.SelectedIndex = Math.Max(0, h.FindIndex(x => W.Has(x.Trim()))); head.IsChecked = !path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase); }
+    void Paste() { var b = new TextBox { AcceptsReturn = true, VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Window d = null; d = Ui.Dialog("Paste values", Ui.Docked(Ui.Note("One value per line. Values are compared exactly as pasted, including leading zeros.").Dock(Dock.Top), Ui.Row(Ui.Btn("Use these values", () => { d.DialogResult = true; }, "Primary")).M(0, 10).Dock(Dock.Bottom), b.M(0, 10)), 520, 560); if (d.ShowDialog() != true) return; pasted = b.Text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList(); path = null; file.Text = $"{pasted.Count:N0} pasted values"; col.ItemsSource = null; }
+    async Task Compare()
+    {
+        if (path == null && pasted == null) { App.Shell.Status("Choose a file or paste values first", true); return; } var w = W; var f = recField = (string)field.SelectedItem; var c = Math.Max(0, col.SelectedIndex); var h = head.IsChecked == true; var rg = range.IsChecked == true; var pa = path; var ps = pasted; Workspace.ReconcileSummary r = null;
+        if (!await App.Shell.Job("Comparing list", (p, ct) => Task.Run(() => { r = w.Reconcile(ps ?? ListFile.Read(pa, c, h), f, rg, ct); }, ct))) return; rs = r; rec.Show(r.Result); sum.Text = $"{r.Lines:N0} values: {r.Matched:N0} matched, {r.Missing:N0} missing, {r.Ambiguous:N0} ambiguous" + (r.RepeatedInput > 0 ? $" ({r.RepeatedInput:N0} lines repeat a value)" : "");
+    }
+    async Task NotIn() { if (rs == null) return; var s = W.NotInListSql(recField, rs.Result.Table); var g = new VirtualGrid(); var r = await Task.Run(() => W.Materialize(s)); g.Show(r); Ui.Dialog("Archive documents not in the list", Ui.Docked(Ui.Docked(Ui.Btn("Export", () => Ui.Export(W.Connect, r.ExportSql, "not-in-list")).Dock(Dock.Right), Ui.Text($"{r.Count:N0} documents", 0, true)).M(0, 0, 0, 10).Dock(Dock.Top), g), 760, 600).ShowDialog(); }
+    async Task ShowDocs() { if (rs == null) return; var w = W; var t = rs.Result.Table; var ids = await Task.Run(() => { using var k = w.Connect(); var l = new List<string>(); using var r = k.Query($"SELECT DISTINCT \"ArtifactID\" FROM {t} WHERE \"Status\" = 'Matched'"); while (r.Read()) l.Add(Fmt.Text(r[0])); return l; }); if (ids.Count == 0) { App.Shell.Status("Nothing matched", true); return; } await App.Shell.Go<DocumentsPage>().Filter(new Condition { Field = Priority.Artifact, Op = Op.InList, List = ids }); }
+}
